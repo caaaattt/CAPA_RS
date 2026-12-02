@@ -1,0 +1,9 @@
+{
+  "classes": "data/ucm/classes.json",
+  "data_root": "data/UCM",
+  "train_split": "data/ucm/train.txt",
+  "val_split": "data/ucm/val.txt",
+  "max_per_class": 0,
+  "context": "",
+  "question": "Which scene does this image show?"
+}
