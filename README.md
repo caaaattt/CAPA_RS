@@ -1,7 +1,9 @@
 # CAPA-RS
 
-Candidate-Aware Paired Abstention with Readout Calibration for remote sensing scene
-classification. This repository contains a compact inference and calibration subset.
+Candidate-Aware Paired Abstention with Readout Calibration (CAPA-RS) for remote sensing
+scene classification, comprising In-Vocabulary Explicit Abstention (IVEA), Class-Masked
+Paired Calibration (CMPC), and Multi-Evidence Abstention Arbitration (MEAA). This
+repository contains a compact inference and calibration subset.
 
 ## Contents
 

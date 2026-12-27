@@ -9,7 +9,7 @@ def quantile(values, q):
     return s[min(int(q * (len(s) - 1)), len(s) - 1)]
 
 
-def calibrate(conf, margin, p_unk, kb_loo, unk_q=0.95):
+def calibrate(conf, margin, p_unk, kb_loo, unk_q=0.99):
     floor = 1e-3
     theta_unk = max(quantile(p_unk, unk_q), floor) if p_unk else 1.1
     theta_mid = max(min(quantile(p_unk, 0.75), theta_unk), floor) if p_unk else 1.1

@@ -43,7 +43,7 @@ def parse_args():
     p.add_argument("--maha-k", type=int, default=16)
     p.add_argument("--val-frac", type=float, default=0.05)
     p.add_argument("--per-class-limit", type=int, default=0)
-    p.add_argument("--unk-q", type=float, default=0.95)
+    p.add_argument("--unk-q", type=float, default=0.99)
     return p.parse_args()
 
 

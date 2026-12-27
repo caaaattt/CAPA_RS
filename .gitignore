@@ -1,0 +1,9 @@
+*.pt
+*.pth
+*.safetensors
+*.bin
+runs/
+results/
+data/
+__pycache__/
+*.pyc

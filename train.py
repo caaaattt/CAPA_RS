@@ -82,15 +82,15 @@ def main():
     base = torch.cat([option_w, unk_w], 0)
 
     head = ReadoutHead(dim=ha.shape[1], num_classes=num_classes, rank=args.rank)
-    head.set_base(base, ha)
+    head.set_base(base)
     opt = torch.optim.AdamW(
-        [head.offset, head.down.weight, head.down.bias, head.up.weight, head.up.bias],
+        [head.offset, head.down.weight, head.up.weight],
         lr=args.lr)
     unk_target = num_classes
     best_score, best_state = -1.0, None
 
     for step in range(1, args.steps + 1):
-        idx = torch.randint(0, len(y), (min(128, len(y)),))
+        idx = torch.randint(0, len(y), (min(64, len(y)),))
         loss = (1 - args.mask_weight - args.control_weight) * F.cross_entropy(
             head.logits(ha[idx]), y[idx])
         loss = loss + args.mask_weight * F.cross_entropy(
