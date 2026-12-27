@@ -8,7 +8,7 @@ import torch.nn.functional as F
 
 from src.head import load_head
 from src.meaa import arbitrate, calibrate
-from src.metrics import auroc, aupr, fpr_at_95_tpr, oscr, percentile, split_lines
+from src.metrics import auroc, aupr, fpr_at_95_tpr, oscr, split_lines
 from src.model import Backbone, read_json
 
 DATA_DIRS = {"aid": "AID", "ucm": "UCM", "nwpu": "NWPU-RESISC45"}
@@ -91,18 +91,19 @@ def main():
         conf = float(r["conf"][0])
         p_unk = float(r["p_unk"][0])
         if conf >= KB_CONF_MIN:
-            kb.append(z)
-        val_stats.append((conf, float(r["margin"][0]), p_unk, z))
+            kb.append((rel, z))
+        val_stats.append((rel, conf, float(r["margin"][0]), p_unk, z))
 
-    def kb_dist(z):
-        if not kb:
+    def kb_dist(z, rel=None):
+        entries = [e for key, e in kb if key != rel]
+        if not entries:
             return 1.0
-        return min(1 - float(F.cosine_similarity(z, entry, dim=0)) for entry in kb)
+        return min(1 - float(F.cosine_similarity(z, entry, dim=0)) for entry in entries)
 
-    kb_loo = [kb_dist(z) for _, _, _, z in val_stats]
-    th = calibrate([c for c, _, _, _ in val_stats],
-                   [m for _, m, _, _ in val_stats],
-                   [p for _, _, p, _ in val_stats if p is not None], kb_loo,
+    kb_loo = [kb_dist(z, rel) for rel, _, _, _, z in val_stats]
+    th = calibrate([c for _, c, _, _, _ in val_stats],
+                   [m for _, _, m, _, _ in val_stats],
+                   [p for _, _, _, p, _ in val_stats if p is not None], kb_loo,
                    unk_q=args.unk_q)
 
     def per_class(lines):
@@ -119,6 +120,7 @@ def main():
 
     scores = {"p_unk": {"seen": [], "unknown": []}, "maha": {"seen": [], "unknown": []}}
     correct_seen = []
+    n_seen = n_unknown = rej_seen = rej_unseen = corr_acc = 0
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     with (out_dir / "per_sample.jsonl").open("w", encoding="utf-8") as f:
@@ -141,6 +143,12 @@ def main():
             scores["maha"][grp].append(maha)
             if not unseen:
                 correct_seen.append(ok)
+                n_seen += 1
+                rej_seen += decision == "REJECT"
+                corr_acc += decision == "ACCEPT" and ok
+            else:
+                n_unknown += 1
+                rej_unseen += decision == "REJECT"
             f.write(json.dumps(dict(rel=rel, unseen=unseen, true=true, pred=pred,
                                     decision=decision, source=source,
                                     p_unk=p_unk, pmax=pmax, msp=conf,
@@ -158,18 +166,11 @@ def main():
         result["oscr"] = oscr(scores["maha"]["seen"], correct_seen,
                               scores["maha"]["unknown"])
 
-    id_scores = scores["p_unk"]["seen"]
-    ood_scores = scores["p_unk"]["unknown"]
-    if id_scores and ood_scores:
-        cut = percentile(id_scores, 0.05)
-        accepted = sum(1 for v in id_scores if v >= cut)
-        correct_accepted = sum(1 for v, ok in zip(id_scores, correct_seen) if v >= cut and ok)
-        rejected = sum(1 for v in ood_scores if v < cut)
-        total = len(id_scores) + len(ood_scores)
+    if n_seen and n_unknown:
         result["open_set"] = dict(
-            frr=round((len(id_scores) - accepted) / len(id_scores) * 100, 2),
-            urr=round(rejected / len(ood_scores) * 100, 2),
-            oa=round((correct_accepted + rejected) / total * 100, 2))
+            frr=round(rej_seen / n_seen * 100, 2),
+            urr=round(rej_unseen / n_unknown * 100, 2),
+            oa=round((corr_acc + rej_unseen) / (n_seen + n_unknown) * 100, 2))
 
     (out_dir / "metrics.json").write_text(json.dumps(result, indent=2))
     print(json.dumps(result, indent=2))

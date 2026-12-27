@@ -24,7 +24,7 @@ def auroc(score_id, score_ood):
 def aupr(score_id, score_ood):
     scores = [-s for s in score_id] + [-s for s in score_ood]
     labels = [0] * len(score_id) + [1] * len(score_ood)
-    pairs = sorted(zip(scores, labels), key=lambda t: t[0])
+    pairs = sorted(zip(scores, labels), key=lambda t: -t[0])
     n_pos = sum(labels)
     tp = 0
     ap = 0.0
@@ -49,24 +49,29 @@ def fpr_at_95_tpr(score_id, score_ood):
     return 0.0
 
 
-def oscr(score_id, correct_id, score_ood, min_cov=0.8):
+def oscr(score_id, correct_id, score_ood):
+    n_id, n_ood = max(len(score_id), 1), max(len(score_ood), 1)
     pairs = [(s, 1 if ok else 0) for s, ok in zip(score_id, correct_id)]
     pairs += [(s, -1) for s in score_ood]
     pairs.sort(key=lambda t: -t[0])
-    n_id = max(sum(1 for _, o in pairs if o >= 0), 1)
-    n_ood = max(sum(1 for _, o in pairs if o < 0), 1)
-    ccr_n, fp, best = 0, 0, 0.0
-    for _, o in pairs:
-        if o == 1:
-            ccr_n += 1
-        elif o < 0:
-            fp += 1
-        if ccr_n < min_cov * n_id:
-            continue
-        ccr, fpr = ccr_n / n_id, fp / n_ood
-        if ccr + fpr > 0:
-            best = max(best, ccr / (ccr + fpr))
-    return round(best, 4)
+    far, ccr = [0.0], [0.0]
+    fp = tp = 0
+    i = 0
+    while i < len(pairs):
+        j = i
+        while j + 1 < len(pairs) and pairs[j + 1][0] == pairs[i][0]:
+            j += 1
+        for k in range(i, j + 1):
+            if pairs[k][1] < 0:
+                fp += 1
+            elif pairs[k][1] == 1:
+                tp += 1
+        far.append(fp / n_ood)
+        ccr.append(tp / n_id)
+        i = j + 1
+    area = sum((f1 - f0) * (c0 + c1) / 2
+               for (f0, c0), (f1, c1) in zip(zip(far, ccr), zip(far[1:], ccr[1:])))
+    return round(area, 4)
 
 
 def percentile(values, q):

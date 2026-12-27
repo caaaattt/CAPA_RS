@@ -34,8 +34,7 @@ class ReadoutHead(nn.Module):
         margin = margin[:, 0] - margin[:, 1]
         full = logits.softmax(-1)
         p_unk = full[:, -1]
-        pmax = full[:, :self.num_classes].max(-1).values
-        return dict(pred=pred, conf=conf, margin=margin, p_unk=p_unk, pmax=pmax)
+        return dict(pred=pred, conf=conf, margin=margin, p_unk=p_unk, pmax=conf)
 
     def state(self):
         return {k: v.detach().cpu() for k, v in self.state_dict().items()}

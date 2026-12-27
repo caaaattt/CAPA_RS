@@ -55,18 +55,22 @@ def main():
             for line in lines:
                 groups.setdefault(line.split("/", 1)[0], []).append(line)
             lines = [x for group in groups.values() for x in group[:max_per_class]]
+        rng = random.Random(42)
         normal, masked, control, labels = [], [], [], []
         for rel in lines:
             cls = answer_of(rel, mapping)
             image = Path(cfg["data_root"]) / rel
+            y = name_to_idx[cls]
             normal.append(backbone.slot(image, names, context, question))
-            others = [c for c in names if c != cls]
-            sub = others[:num_classes - 1]
-            masked.append(backbone.slot(image, sub + ["unknown object"], context, question))
-            half = num_classes // 2
-            control.append(backbone.slot(image, sub[:half] + [cls] + sub[half:],
-                                         context, question))
-            labels.append(name_to_idx[cls])
+            pool = [c for c in names if c != cls]
+            names_m = list(names)
+            names_m[y] = rng.choice(pool)
+            masked.append(backbone.slot(image, names_m, context, question))
+            k = rng.choice([i for i in range(num_classes) if i != y])
+            names_c = list(names)
+            names_c[k] = rng.choice(pool)
+            control.append(backbone.slot(image, names_c, context, question))
+            labels.append(y)
         return (torch.stack(normal), torch.stack(masked), torch.stack(control),
                 torch.tensor(labels, dtype=torch.long))
 
